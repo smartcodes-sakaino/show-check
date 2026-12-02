@@ -365,7 +365,7 @@ els.copyNamesBtn.addEventListener("click", () => {
     els.copyHistoryStatus.textContent = `${HISTORY_MIN_G.toLocaleString("ja-JP")}G以上の人はいません`;
     return;
   }
-  copyText(names.join("\n"), `${names.length}人の名前をコピーしました`);
+  copyText(names.join(", "), `${names.length}人の名前をコピーしました`);
 });
 
 if (getToken()) {
