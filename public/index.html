@@ -71,7 +71,11 @@
         <p id="historyError" class="error"></p>
         <div id="historyResult" class="hidden">
           <p class="muted">合計: <span id="historyGrandTotal">0</span>G</p>
-          <button id="copyHistoryBtn" class="secondary">コピー用テキストをコピー</button>
+          <label class="filter-row"><input type="checkbox" id="historyMinOnly"> 10,000G以上の人だけ表示</label>
+          <div class="btn-row">
+            <button id="copyHistoryBtn" class="secondary">集計をコピー</button>
+            <button id="copyNamesBtn" class="secondary">1万G以上の名前をコピー</button>
+          </div>
           <p id="copyHistoryStatus" class="muted"></p>
           <ul id="historyList" class="gift-list"></ul>
           <textarea id="historyCopyText" class="hidden" readonly></textarea>

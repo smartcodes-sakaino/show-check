@@ -30,6 +30,8 @@ const els = {
   copyHistoryBtn: document.getElementById("copyHistoryBtn"),
   copyHistoryStatus: document.getElementById("copyHistoryStatus"),
   historyCopyText: document.getElementById("historyCopyText"),
+  historyMinOnly: document.getElementById("historyMinOnly"),
+  copyNamesBtn: document.getElementById("copyNamesBtn"),
 };
 
 function getToken() {
@@ -243,19 +245,43 @@ async function loadHistoryDates() {
   }
 }
 
+// 「10,000G以上」の絞り込み・名前コピーで使う基準
+const HISTORY_MIN_G = 10000;
+const HISTORY_MIN_ONLY_KEY = "showCheck.historyMinOnly";
+let lastHistorySummary = null;
+let lastHistoryCopyText = "";
+
+try {
+  els.historyMinOnly.checked = localStorage.getItem(HISTORY_MIN_ONLY_KEY) === "1";
+} catch {
+  // 保存できない環境では毎回オフから始める
+}
+
+function sendersAboveMin(data) {
+  return data.senders.filter((s) => s.totalG >= HISTORY_MIN_G);
+}
+
 function renderHistorySummary(data) {
+  lastHistorySummary = data;
   els.historyGrandTotal.textContent = data.grandTotalG.toLocaleString("ja-JP");
   els.historyList.innerHTML = "";
 
-  const copyLines = [`${data.date} のギフト集計`, ""];
+  const minOnly = els.historyMinOnly.checked;
+  const senders = minOnly ? sendersAboveMin(data) : data.senders;
+  const copyLines = [
+    `${data.date} のギフト集計${minOnly ? `（${HISTORY_MIN_G.toLocaleString("ja-JP")}G以上）` : ""}`,
+    "",
+  ];
 
-  if (data.senders.length === 0) {
+  if (senders.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "この日のギフトはありません";
+    li.textContent = data.senders.length === 0
+      ? "この日のギフトはありません"
+      : `${HISTORY_MIN_G.toLocaleString("ja-JP")}G以上の人はいません`;
     li.className = "muted";
     els.historyList.appendChild(li);
   } else {
-    for (const sender of data.senders) {
+    for (const sender of senders) {
       copyLines.push(`${sender.senderName}: ${sender.totalG.toLocaleString("ja-JP")}G`);
 
       const li = document.createElement("li");
@@ -280,8 +306,14 @@ function renderHistorySummary(data) {
     }
   }
 
-  copyLines.push("", `合計: ${data.grandTotalG.toLocaleString("ja-JP")}G`);
-  els.historyCopyText.value = copyLines.join("\n");
+  if (minOnly) {
+    const subtotal = senders.reduce((sum, s) => sum + s.totalG, 0);
+    copyLines.push("", `${senders.length}人 / 小計: ${subtotal.toLocaleString("ja-JP")}G`);
+  }
+  copyLines.push("", `合計（全員）: ${data.grandTotalG.toLocaleString("ja-JP")}G`);
+  lastHistoryCopyText = copyLines.join("\n");
+  els.historyCopyText.value = lastHistoryCopyText;
+  els.historyCopyText.classList.add("hidden");
   els.historyResult.classList.remove("hidden");
   els.copyHistoryStatus.textContent = "";
 }
@@ -299,16 +331,41 @@ els.historyDateSelect.addEventListener("change", async () => {
   }
 });
 
-els.copyHistoryBtn.addEventListener("click", async () => {
+els.historyMinOnly.addEventListener("change", () => {
   try {
-    await navigator.clipboard.writeText(els.historyCopyText.value);
-    els.copyHistoryStatus.textContent = "コピーしました";
+    localStorage.setItem(HISTORY_MIN_ONLY_KEY, els.historyMinOnly.checked ? "1" : "0");
   } catch {
+    // 保存できなくても表示の切り替えはできる
+  }
+  if (lastHistorySummary) renderHistorySummary(lastHistorySummary);
+});
+
+async function copyText(text, doneMessage) {
+  try {
+    await navigator.clipboard.writeText(text);
+    els.historyCopyText.classList.add("hidden");
+    els.copyHistoryStatus.textContent = doneMessage;
+  } catch {
+    els.historyCopyText.value = text;
     els.historyCopyText.classList.remove("hidden");
     els.historyCopyText.focus();
     els.historyCopyText.select();
     els.copyHistoryStatus.textContent = "自動コピーできませんでした。選択された内容を手動でコピーしてください";
   }
+}
+
+els.copyHistoryBtn.addEventListener("click", () => {
+  copyText(lastHistoryCopyText, "コピーしました");
+});
+
+els.copyNamesBtn.addEventListener("click", () => {
+  if (!lastHistorySummary) return;
+  const names = sendersAboveMin(lastHistorySummary).map((s) => s.senderName);
+  if (names.length === 0) {
+    els.copyHistoryStatus.textContent = `${HISTORY_MIN_G.toLocaleString("ja-JP")}G以上の人はいません`;
+    return;
+  }
+  copyText(names.join("\n"), `${names.length}人の名前をコピーしました`);
 });
 
 if (getToken()) {
